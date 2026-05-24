@@ -1,0 +1,333 @@
+// =========================================================
+// 私人数字生活馆 - Prisma Schema
+// Personal Digital Memory Garden
+// STEP 1: 数据库设计
+// =========================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// =========================================================
+// 用户表
+// =========================================================
+model User {
+  id            String    @id @default(cuid())
+  username      String    @unique @db.VarChar(50)
+  email         String    @unique @db.VarChar(255)
+  password      String    @db.VarChar(255) // hashed
+  nickname      String?   @db.VarChar(100)
+  avatar        String?   @db.VarChar(500) // avatar URL
+  bio           String?   @db.Text
+  isAdmin       Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // 关系
+  moments       Moment[]
+  albums        Album[]
+  comments      Comment[]
+  likes         Like[]
+  notifications Notification[]
+  
+  @@map("users")
+}
+
+// =========================================================
+// 动态表 (Moment)
+// =========================================================
+model Moment {
+  id            String    @id @default(cuid())
+  userId        String
+  content       String    @db.Text
+  location      String?   @db.VarChar(200)
+  mood          String?   @db.VarChar(50) // 心情标签
+  weather       String?   @db.VarChar(50)
+  isPinned      Boolean   @default(false) // 是否置顶
+  isFeatured    Boolean   @default(false) // 是否精选
+  allowComment  Boolean   @default(true)
+  allowLike     Boolean   @default(true)
+  viewCount     Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // 关系
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  media         MomentMedia[]
+  comments      Comment[]
+  likes         Like[]
+  tags          MomentTag[]
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([isPinned])
+  @@index([isFeatured])
+  @@map("moments")
+}
+
+// =========================================================
+// 动态媒体表
+// =========================================================
+model MomentMedia {
+  id            String    @id @default(cuid())
+  momentId      String
+  type          String    @db.VarChar(20) // image | video
+  url           String    @db.VarChar(500)
+  thumbnailUrl  String?   @db.VarChar(500)
+  microUrl      String?   @db.VarChar(500)
+  originalUrl   String?   @db.VarChar(500)
+  width         Int?      // 原始宽度
+  height        Int?      // 原始高度
+  duration      Int?      // 视频时长(秒)
+  size          Int?       // 文件大小(bytes)
+  sortOrder     Int       @default(0) // 排序
+  createdAt     DateTime  @default(now())
+
+  // 关系
+  moment        Moment    @relation(fields: [momentId], references: [id], onDelete: Cascade)
+
+  @@index([momentId])
+  @@map("moment_media")
+}
+
+// =========================================================
+// 相册表
+// =========================================================
+model Album {
+  id            String    @id @default(cuid())
+  userId        String
+  name          String    @db.VarChar(100)
+  description   String?   @db.Text
+  coverUrl      String?   @db.VarChar(500)
+  isPublic      Boolean   @default(true)
+  sortOrder     Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // 关系
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  media         AlbumMedia[]
+
+  @@index([userId])
+  @@map("albums")
+}
+
+// =========================================================
+// 相册媒体表
+// =========================================================
+model AlbumMedia {
+  id            String    @id @default(cuid())
+  albumId       String
+  momentId      String?   // 可关联动态
+  url           String    @db.VarChar(500)
+  thumbnailUrl  String?   @db.VarChar(500)
+  microUrl      String?   @db.VarChar(500)
+  originalUrl   String?   @db.VarChar(500)
+  width         Int?
+  height        Int?
+  size          Int?
+  sortOrder     Int       @default(0)
+  createdAt     DateTime  @default(now())
+
+  // 关系
+  album         Album     @relation(fields: [albumId], references: [id], onDelete: Cascade)
+
+  @@index([albumId])
+  @@map("album_media")
+}
+
+// =========================================================
+// 评论表
+// =========================================================
+model Comment {
+  id            String    @id @default(cuid())
+  momentId      String
+  userId        String?
+  guestProfileId String?
+  parentId      String?   // 回复评论的ID
+  content       String    @db.Text
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // 关系
+  moment        Moment    @relation(fields: [momentId], references: [id], onDelete: Cascade)
+  user          User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  guestProfile  GuestProfile? @relation(fields: [guestProfileId], references: [id], onDelete: SetNull)
+  parent        Comment?  @relation("CommentReplies", fields: [parentId], references: [id])
+  replies       Comment[] @relation("CommentReplies")
+
+  @@index([momentId])
+  @@index([userId])
+  @@index([guestProfileId])
+  @@index([parentId])
+  @@map("comments")
+}
+
+// =========================================================
+// 点赞表
+// =========================================================
+model Like {
+  id            String    @id @default(cuid())
+  momentId      String
+  userId        String?
+  guestProfileId String?
+  createdAt     DateTime  @default(now())
+
+  // 关系
+  moment        Moment    @relation(fields: [momentId], references: [id], onDelete: Cascade)
+  user          User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  guestProfile  GuestProfile? @relation(fields: [guestProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([momentId, userId])
+  @@unique([momentId, guestProfileId])
+  @@index([momentId])
+  @@index([guestProfileId])
+  @@map("likes")
+}
+
+// =========================================================
+// 标签表
+// =========================================================
+model Tag {
+  id            String    @id @default(cuid())
+  name          String    @unique @db.VarChar(50)
+  type          String    @default("custom") // custom | mood | location
+  color         String?   @db.VarChar(20) // 标签颜色
+  useCount      Int       @default(0)
+  createdAt     DateTime  @default(now())
+
+  // 关系
+  moments       MomentTag[]
+
+  @@map("tags")
+}
+
+// =========================================================
+// 动态标签关联表
+// =========================================================
+model MomentTag {
+  id            String    @id @default(cuid())
+  momentId      String
+  tagId         String
+  createdAt     DateTime  @default(now())
+
+  // 关系
+  moment        Moment    @relation(fields: [momentId], references: [id], onDelete: Cascade)
+  tag           Tag       @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@unique([momentId, tagId])
+  @@index([momentId])
+  @@index([tagId])
+  @@map("moment_tags")
+}
+
+// =========================================================
+// 留言板表
+// =========================================================
+model Guestbook {
+  id            String    @id @default(cuid())
+  nickname      String    @db.VarChar(50)
+  email         String?   @db.VarChar(255)
+  content       String    @db.Text
+  avatar        String?   @db.VarChar(500)
+  isPublic      Boolean   @default(true)
+  ipAddress     String?   @db.VarChar(50)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([createdAt])
+  @@map("guestbook")
+}
+
+// =========================================================
+// 访问记录表
+// =========================================================
+model Visitor {
+  id            String    @id @default(cuid())
+  ipAddress     String?   @db.VarChar(50)
+  userAgent     String?   @db.VarChar(500)
+  referer       String?   @db.VarChar(500)
+  page          String?   @db.VarChar(200)
+  country       String?   @db.VarChar(50)
+  city          String?   @db.VarChar(50)
+  device        String?   @db.VarChar(50) // mobile | desktop | tablet
+  // 访客身份（浏览器登录后记录）
+  nickname      String?   @db.VarChar(50)
+  avatar        String?   @db.VarChar(500)
+  guestId       String?   @db.VarChar(64)
+  createdAt     DateTime  @default(now())
+
+  @@index([createdAt])
+  @@index([ipAddress])
+  @@index([guestId])
+  @@map("visitors")
+}
+
+// =========================================================
+// 网站设置表
+// =========================================================
+model SiteSettings {
+  id            String    @id @default(cuid())
+  key           String    @unique @db.VarChar(100)
+  value         String    @db.Text
+  description   String?   @db.VarChar(255)
+  updatedAt     DateTime  @updatedAt
+
+  @@map("site_settings")
+}
+
+// =========================================================
+// 通知表
+// =========================================================
+model Notification {
+  id            String    @id @default(cuid())
+  userId        String
+  type          String    @db.VarChar(50) // like | comment | reply | mention
+  title         String    @db.VarChar(200)
+  content       String?   @db.Text
+  link          String?   @db.VarChar(500)
+  isRead        Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+
+  // 关系
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([isRead])
+  @@map("notifications")
+}
+
+// =========================================================
+// 访客身份表（浏览器记住的用户昵称+头像）
+// =========================================================
+model GuestProfile {
+  id            String    @id @default(cuid())
+  nickname      String    @db.VarChar(50)
+  avatar        String?   @db.VarChar(500)
+  ipAddress     String?   @db.VarChar(50)
+  createdAt     DateTime  @default(now())
+
+  // 关系
+  comments      Comment[]
+  likes         Like[]
+
+  @@index([ipAddress])
+  @@map("guest_profiles")
+}
+
+// =========================================================
+// 站点浏览量
+// =========================================================
+model SiteView {
+  id            String    @id @default(cuid())
+  date          DateTime  @unique @default(now())
+  count         Int       @default(1)
+
+  @@index([date])
+  @@map("site_views")
+}
