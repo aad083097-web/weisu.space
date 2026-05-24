@@ -4,6 +4,8 @@
 
 [English](#english) | [中文](#)
 
+🌐 **在线示例：[weisu.space](https://weisu.space)**
+
 **「酥鱼 · Velvet Aurora」** — 一座私藏的极光织绒空间，收藏柔软的呼吸、未说完的句子，和那些舍不得忘掉的傍晚。
 
 ---
@@ -224,6 +226,8 @@ npm run dev       # → http://localhost:3004
 <a id="english"></a>
 
 ## 🌿 Personal Memory Garden
+
+🌐 **Live Demo: [weisu.space](https://weisu.space)**
 
 A self-hosted digital life gallery. Post moments, organize albums, browse timelines — like tending a garden of memories, quietly and beautifully.
 
